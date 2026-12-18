@@ -1,0 +1,97 @@
+//! `serde::Serialize` and `serde::Deserialize` implementations for `chrono`
+//! types (RFC 3339 for `DateTime`, ISO 8601 for naive date/time types).
+
+use std::{fmt, marker::PhantomData, str::FromStr};
+
+use serde::{
+    de::{Deserialize, Deserializer, Error, Visitor},
+    ser::{Serialize, Serializer},
+};
+
+use crate::{DateTime, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc};
+
+struct ParseVisitor<T, E> {
+    what: &'static str,
+    marker: PhantomData<(T, E)>,
+}
+
+impl<'de, T: FromStr<Err = F>, F: fmt::Display> Visitor<'de> for ParseVisitor<T, F> {
+    type Value = T;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.what)
+    }
+
+    fn visit_str<E: Error>(self, v: &str) -> Result<T, E> {
+        match v.parse::<T>() {
+            Ok(x) => Ok(x),
+            Err(e) => Err(E::custom(format_args!("invalid {}: {}", self.what, e))),
+        }
+    }
+}
+
+fn parse<'de, T: FromStr<Err = F>, F: fmt::Display, D: Deserializer<'de>>(
+    d: D,
+    what: &'static str,
+) -> Result<T, D::Error> {
+    d.deserialize_str(ParseVisitor::<T, F> {
+        what,
+        marker: PhantomData,
+    })
+}
+
+macro_rules! impl_serde_datetime {
+    ($tz:ty) => {
+        impl Serialize for DateTime<$tz> {
+            fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                s.serialize_str(self.to_rfc3339_opts(SecondsFormat::AutoSi, true).as_str())
+            }
+        }
+
+        impl<'de> Deserialize<'de> for DateTime<$tz> {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<DateTime<$tz>, D::Error> {
+                parse(d, "date and time")
+            }
+        }
+    };
+}
+
+impl_serde_datetime!(Utc);
+impl_serde_datetime!(FixedOffset);
+impl_serde_datetime!(Local);
+
+impl Serialize for NaiveDateTime {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(format!("{:?}", self).as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for NaiveDateTime {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<NaiveDateTime, D::Error> {
+        parse(d, "date and time")
+    }
+}
+
+impl Serialize for NaiveDate {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(format!("{:?}", self).as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for NaiveDate {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<NaiveDate, D::Error> {
+        parse(d, "date")
+    }
+}
+
+impl Serialize for NaiveTime {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(format!("{:?}", self).as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for NaiveTime {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<NaiveTime, D::Error> {
+        parse(d, "time")
+    }
+}
