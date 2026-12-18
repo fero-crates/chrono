@@ -14,11 +14,15 @@
 //! assert_eq!(t.with_timezone(&ist).to_rfc3339(), "2024-05-06T12:38:09+05:30");
 //! ```
 
-use std::{fmt::{self, Debug, Display, Formatter}, str::FromStr};
+use std::{
+    fmt::{self, Debug, Display, Formatter},
+    str::FromStr,
+};
+
 use crate::{
-        DateTime, NaiveDate, NaiveDateTime, TimeDelta,
-        format::{self, ParseError},
-    };
+    DateTime, NaiveDate, NaiveDateTime, TimeDelta,
+    format::{self, ParseError},
+};
 
 /// What a local date and time is in a time zone: one instant, two (in
 /// the hour repeated when clocks go back) or none (skipped when they go

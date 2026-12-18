@@ -1,12 +1,19 @@
 //! `DateTime<Tz>`: an instant with the time zone it is shown in.
 
-use std::{cmp::Ordering, fmt::{self, Debug, Display, Formatter}, hash::{Hash, Hasher}, ops::{Add, Sub}, str::FromStr};
+use std::{
+    cmp::Ordering,
+    fmt::{self, Debug, Display, Formatter},
+    hash::{Hash, Hasher},
+    ops::{Add, Sub},
+    str::FromStr,
+};
+
 use crate::{
-        Datelike, Days, IsoWeek, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike,
-        Weekday,
-        format::{self, DelayedFormat, ParseError, ParseResult},
-        offset::{FixedOffset, Local, LocalResult, Offset, TimeZone, Utc},
-    };
+    Datelike, Days, IsoWeek, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike,
+    Weekday,
+    format::{self, DelayedFormat, ParseError, ParseResult},
+    offset::{FixedOffset, Local, LocalResult, Offset, TimeZone, Utc},
+};
 
 /// An instant (a UTC date and time) with a time zone's offset at it.
 ///
@@ -347,9 +354,7 @@ impl<Tz: TimeZone> DateTime<Tz> {
         );
         match secform {
             SecondsFormat::Secs => {}
-            SecondsFormat::Millis => {
-                s.push_str(format!(".{:03}", nano / 1_000_000).as_str())
-            }
+            SecondsFormat::Millis => s.push_str(format!(".{:03}", nano / 1_000_000).as_str()),
             SecondsFormat::Micros => s.push_str(format!(".{:06}", nano / 1000).as_str()),
             SecondsFormat::Nanos => s.push_str(format!(".{:09}", nano).as_str()),
             SecondsFormat::AutoSi => s.push_str(format::frac_auto(nano).as_str()),

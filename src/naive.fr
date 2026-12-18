@@ -27,11 +27,17 @@
 //! assert_eq!(NaiveDateTime::parse_from_str("2015-03-14 15:09:26", "%Y-%m-%d %H:%M:%S"), Ok(dt));
 //! ```
 
-use std::{cmp::Ordering, fmt::{self, Debug, Display, Formatter}, ops::{Add, Sub}, str::FromStr};
+use std::{
+    cmp::Ordering,
+    fmt::{self, Debug, Display, Formatter},
+    ops::{Add, Sub},
+    str::FromStr,
+};
+
 use crate::{
-        TimeDelta,
-        format::{self, DelayedFormat, ParseError, ParseResult, Parsed},
-    };
+    TimeDelta,
+    format::{self, DelayedFormat, ParseError, ParseResult, Parsed},
+};
 
 // --- Calendar arithmetic (H. Hinnant's days_from_civil) ----------------------
 
@@ -2691,9 +2697,7 @@ impl Debug for NaiveTime {
         } else {
             (self.secs % 60, self.frac)
         };
-        f.write_fmt(
-            format_args!("{:02}:{:02}:{:02}", self.secs / 3600, self.secs / 60 % 60, sec),
-        )?;
+        f.write_fmt(format_args!("{:02}:{:02}:{:02}", self.secs / 3600, self.secs / 60 % 60, sec))?;
         f.write_str(format::frac_auto(nano).as_str())
     }
 }

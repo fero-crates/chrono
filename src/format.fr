@@ -82,11 +82,12 @@
 //! ```
 
 use std::fmt::{self, Debug, Display, Formatter};
+
 use crate::{
-        DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike, Weekday,
-        naive::MONTH_NAMES,
-        offset::{FixedOffset, LocalResult, Offset, TimeZone},
-    };
+    DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike, Weekday,
+    naive::MONTH_NAMES,
+    offset::{FixedOffset, LocalResult, Offset, TimeZone},
+};
 
 // --- Errors ------------------------------------------------------------------
 

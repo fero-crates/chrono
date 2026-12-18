@@ -367,6 +367,7 @@ impl TimeDelta {
     ///
     /// ```
     /// use std::time::Duration;
+    ///
     /// use chrono::TimeDelta;
     ///
     /// assert_eq!(TimeDelta::seconds(2).to_std(), Ok(Duration::from_secs(2)));
@@ -513,9 +514,7 @@ impl Display for TimeDelta {
 
 impl Debug for TimeDelta {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_fmt(
-            format_args!("TimeDelta {{ secs: {}, nanos: {} }}", self.secs, self.nanos),
-        )
+        f.write_fmt(format_args!("TimeDelta {{ secs: {}, nanos: {} }}", self.secs, self.nanos))
     }
 }
 

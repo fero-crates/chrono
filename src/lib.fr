@@ -1,19 +1,17 @@
 //! Dates and times, with time zones, and strftime-like formatting and
-//! parsing, with the API of Rust's `chrono` crate (0.4).
+//! parsing.
 //!
 //! - [`DateTime<Tz>`](crate::DateTime): an instant in a time zone
 //!   ([`Utc`](crate::Utc), [`FixedOffset`](crate::FixedOffset),
 //!   [`Local`](crate::Local));
-//! - [`NaiveDate`](crate::NaiveDate),
-//!   [`NaiveTime`](crate::NaiveTime),
-//!   [`NaiveDateTime`](crate::NaiveDateTime): dates and times without a
-//!   zone (the [`naive`](crate::naive) module);
+//! - [`NaiveDate`](crate::NaiveDate), [`NaiveTime`](crate::NaiveTime),
+//!   [`NaiveDateTime`](crate::NaiveDateTime): dates and times without a zone
+//!   (the [`naive`](crate::naive) module);
 //! - [`TimeDelta`](crate::TimeDelta): a signed duration;
 //! - [`format`](crate::format): the format specifiers and parsing.
 //!
 //! Dates are proleptic Gregorian, from -262143 to +262142. `Local` is the
-//! system's zone (through the C library's `localtime`). The results of
-//! formatting, parsing and arithmetic are chrono 0.4's.
+//! system's zone (through the C library's `localtime`).
 //!
 //! # Examples
 //!
