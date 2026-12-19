@@ -28,7 +28,6 @@
 //! ```
 
 use std::{
-    cmp::Ordering,
     fmt::{self, Debug, Display, Formatter},
     ops::{Add, Sub},
     str::FromStr,
@@ -36,7 +35,7 @@ use std::{
 
 use crate::{
     TimeDelta,
-    format::{self, DelayedFormat, ParseError, ParseResult, Parsed},
+    format::{self, DelayedFormat, ParseError, ParseResult},
 };
 
 // --- Calendar arithmetic (H. Hinnant's days_from_civil) ----------------------

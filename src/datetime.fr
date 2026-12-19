@@ -12,7 +12,7 @@ use crate::{
     Datelike, Days, IsoWeek, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike,
     Weekday,
     format::{self, DelayedFormat, ParseError, ParseResult},
-    offset::{FixedOffset, Local, LocalResult, Offset, TimeZone, Utc},
+    offset::{FixedOffset, Local, Offset, TimeZone, Utc},
 };
 
 /// An instant (a UTC date and time) with a time zone's offset at it.
@@ -338,9 +338,9 @@ impl<Tz: TimeZone> DateTime<Tz> {
         let mut s = String::new();
         let y = l.year();
         if y >= 0 && y <= 9999 {
-            s.push_str(format!("{:04}", y).as_str());
+            let _ = std::fmt::write(&mut s, format_args!("{:04}", y));
         } else {
-            s.push_str(format!("{}", y).as_str());
+            let _ = std::fmt::write(&mut s, format_args!("{}", y));
         }
         let nano = l.nanosecond() % 1_000_000_000;
         let sec = if l.nanosecond() >= 1_000_000_000 {
@@ -348,15 +348,28 @@ impl<Tz: TimeZone> DateTime<Tz> {
         } else {
             l.second()
         };
-        s.push_str(
-            format!("-{:02}-{:02}T{:02}:{:02}:{:02}", l.month(), l.day(), l.hour(), l.minute(), sec)
-                .as_str(),
+        let _ = std::fmt::write(
+            &mut s,
+            format_args!(
+                "-{:02}-{:02}T{:02}:{:02}:{:02}",
+                l.month(),
+                l.day(),
+                l.hour(),
+                l.minute(),
+                sec
+            ),
         );
         match secform {
             SecondsFormat::Secs => {}
-            SecondsFormat::Millis => s.push_str(format!(".{:03}", nano / 1_000_000).as_str()),
-            SecondsFormat::Micros => s.push_str(format!(".{:06}", nano / 1000).as_str()),
-            SecondsFormat::Nanos => s.push_str(format!(".{:09}", nano).as_str()),
+            SecondsFormat::Millis => {
+                let _ = std::fmt::write(&mut s, format_args!(".{:03}", nano / 1_000_000));
+            }
+            SecondsFormat::Micros => {
+                let _ = std::fmt::write(&mut s, format_args!(".{:06}", nano / 1000));
+            }
+            SecondsFormat::Nanos => {
+                let _ = std::fmt::write(&mut s, format_args!(".{:09}", nano));
+            }
             SecondsFormat::AutoSi => s.push_str(format::frac_auto(nano).as_str()),
         }
         let off = self.offset.fix().local_minus_utc();
