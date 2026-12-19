@@ -32,7 +32,7 @@
 //! let n = NaiveDate::parse_from_str("06/05/2024", "%d/%m/%Y").unwrap();
 //! assert_eq!(n, t.date_naive());
 //!
-//! let now = Utc::now(); // the current time
+//! let _now = Utc::now(); // the current time
 //! ```
 
 mod datetime;
