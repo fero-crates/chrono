@@ -1,5 +1,5 @@
-//! Formatting and parsing with strftime-like specifiers (as chrono's
-//! `format` module), and RFC 3339 / RFC 2822 parsing.
+//! Formatting and parsing with strftime-like specifiers, and RFC 3339 /
+//! RFC 2822 parsing.
 //!
 //! The `format` methods of [`DateTime`](crate::DateTime),
 //! [`NaiveDate`](crate::NaiveDate),
@@ -597,9 +597,8 @@ impl<'a> Debug for DelayedFormat<'a> {
 
 // --- Parsing -----------------------------------------------------------------
 
-/// The fields of a parsed date and time (as chrono's `Parsed`, without
-/// its setters): [`parse`] fills them, and the `to_*` methods make values
-/// of them.
+/// The fields of a parsed date and time: [`parse`] fills them, and the
+/// `to_*` methods construct values from them.
 ///
 /// # Examples
 ///

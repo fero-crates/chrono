@@ -1,5 +1,4 @@
-//! `TimeDelta` (chrono's `Duration`): a signed span of seconds and
-//! nanoseconds.
+//! `TimeDelta`: a signed span of seconds and nanoseconds.
 
 use std::{
     cmp::Ordering,
@@ -12,9 +11,8 @@ const NANOS_PER_SEC: i64 = 1_000_000_000;
 const MAX_SECS: i64 = 9_223_372_036_854_775;
 const MAX_NANOS: i32 = 807_000_000;
 
-/// A signed span of time with nanosecond precision, as chrono's
-/// `TimeDelta` (between about ±292 million years: ±`i64::MAX`
-/// milliseconds).
+/// A signed span of time with nanosecond precision (between about ±292
+/// million years: ±`i64::MAX` milliseconds).
 ///
 /// It displays in the ISO 8601 duration format (`PT86400S`), and converts
 /// to and from [`std::time::Duration`](std::time::Duration), which cannot
@@ -40,7 +38,7 @@ pub struct TimeDelta {
     nanos: i32,
 }
 
-/// The name of [`TimeDelta`] in chrono before 0.4.35.
+/// Type alias for [`TimeDelta`].
 pub type Duration = TimeDelta;
 
 impl TimeDelta {

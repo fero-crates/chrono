@@ -475,8 +475,6 @@ impl Month {
     /// The month numbered `n` (1 = January to 12 = December), or `None` if
     /// `n` is not in 1 to 12.
     ///
-    /// This is chrono's `Month::try_from(u8)`.
-    ///
     /// # Examples
     ///
     /// ```
@@ -497,8 +495,7 @@ impl Month {
     /// The number of days in this month of `year` (28 to 31).
     ///
     /// February has 29 days in leap years of the proleptic Gregorian
-    /// calendar. This always returns `Some` (chrono returns `None` for a
-    /// year out of [`NaiveDate`]'s range).
+    /// calendar. Always returns `Some`.
     ///
     /// # Examples
     ///
