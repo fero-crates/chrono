@@ -1,0 +1,54 @@
+use std::bench::{Bencher, black_box};
+
+use chrono::prelude::*;
+
+#[bench]
+fn bench_parse_rfc3339(b: &mut Bencher) {
+    let input = "2026-12-19T14:35:42.123456+09:00";
+    b.iter(|| {
+        let dt = DateTime::parse_from_rfc3339(black_box(input)).unwrap();
+        black_box(dt.timestamp_micros())
+    });
+}
+
+#[bench]
+fn bench_format_rfc3339(b: &mut Bencher) {
+    let dt = Utc.with_ymd_and_hms(2026, 12, 19, 14, 35, 42).unwrap();
+    b.iter(|| {
+        let s = black_box(dt).to_rfc3339();
+        black_box(s.len())
+    });
+}
+
+#[bench]
+fn bench_strftime_format(b: &mut Bencher) {
+    let dt = Utc.with_ymd_and_hms(2026, 12, 19, 14, 35, 42).unwrap();
+    b.iter(|| {
+        let s = black_box(dt)
+            .format("%Y-%m-%d %H:%M:%S %a %b %d")
+            .to_string();
+        black_box(s.len())
+    });
+}
+
+#[bench]
+fn bench_parse_naive_datetime(b: &mut Bencher) {
+    let input = "2026-12-19 14:35:42";
+    b.iter(|| {
+        let dt = NaiveDateTime::parse_from_str(black_box(input), "%Y-%m-%d %H:%M:%S").unwrap();
+        black_box(dt.and_utc().timestamp())
+    });
+}
+
+#[bench]
+fn bench_timezone_and_arithmetic(b: &mut Bencher) {
+    let base = Utc.with_ymd_and_hms(2026, 12, 19, 14, 35, 42).unwrap();
+    let tokyo = FixedOffset::east_opt(9 * 3600).unwrap();
+    let delta = TimeDelta::hours(36) + TimeDelta::minutes(45);
+    b.iter(|| {
+        let shifted = black_box(base) + delta;
+        let local = shifted.with_timezone(&tokyo);
+        let iso = local.iso_week();
+        black_box((local.hour(), local.weekday(), iso.week()))
+    });
+}
