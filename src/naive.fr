@@ -2024,11 +2024,11 @@ impl NaiveDate {
     ///
     /// Returns a [`ParseError`] whose [`kind`](ParseError::kind) is:
     ///
-    /// - `Invalid`, `TooShort` or `TooLong` when the string does not match the
-    ///   format (`TooLong` when text is left after it),
+    /// - `Invalid`, `TooShort` or `TooLong` when the string does not match the format (`TooLong`
+    ///   when text is left after it),
     /// - `OutOfRange` when a field is out of its range (month 13),
-    /// - `Impossible` when the date does not exist (February 30) or the fields
-    ///   contradict each other (a weekday that is not the date's),
+    /// - `Impossible` when the date does not exist (February 30) or the fields contradict each
+    ///   other (a weekday that is not the date's),
     /// - `NotEnough` when the fields do not determine a date,
     /// - `BadFormat` when the format string is invalid.
     ///

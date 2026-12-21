@@ -1,12 +1,11 @@
 //! Dates and times, with time zones, and strftime-like formatting and
 //! parsing.
 //!
-//! - [`DateTime<Tz>`](crate::DateTime): an instant in a time zone
-//!   ([`Utc`](crate::Utc), [`FixedOffset`](crate::FixedOffset),
-//!   [`Local`](crate::Local));
+//! - [`DateTime<Tz>`](crate::DateTime): an instant in a time zone ([`Utc`](crate::Utc),
+//!   [`FixedOffset`](crate::FixedOffset), [`Local`](crate::Local));
 //! - [`NaiveDate`](crate::NaiveDate), [`NaiveTime`](crate::NaiveTime),
-//!   [`NaiveDateTime`](crate::NaiveDateTime): dates and times without a zone
-//!   (the [`naive`](crate::naive) module);
+//!   [`NaiveDateTime`](crate::NaiveDateTime): dates and times without a zone (the
+//!   [`naive`](crate::naive) module);
 //! - [`TimeDelta`](crate::TimeDelta): a signed duration;
 //! - [`format`](crate::format): the format specifiers and parsing.
 //!
@@ -34,6 +33,8 @@
 //!
 //! let _now = Utc::now(); // the current time
 //! ```
+
+#![deny(missing_docs)]
 
 mod datetime;
 mod delta;

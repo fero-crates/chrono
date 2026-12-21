@@ -671,10 +671,7 @@ impl Parsed {
     }
 
     pub(crate) fn offset(&self) -> Option<i32> {
-        match self.offset {
-            Some(o) => Some(o as i32),
-            None => None,
-        }
+        self.offset.map(|o| o as i32)
     }
 
     fn set_weekday(&mut self, w: Weekday) -> ParseResult<()> {

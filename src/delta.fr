@@ -391,10 +391,7 @@ impl TimeDelta {
         if d.as_secs() > MAX_SECS as u64 {
             return Err(OutOfRangeError {});
         }
-        match TimeDelta::new(d.as_secs() as i64, d.subsec_nanos()) {
-            Some(x) => Ok(x),
-            None => Err(OutOfRangeError {}),
-        }
+        TimeDelta::new(d.as_secs() as i64, d.subsec_nanos()).ok_or(OutOfRangeError {})
     }
 
     pub(crate) fn parts(&self) -> (i64, i32) {

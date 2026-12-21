@@ -83,12 +83,11 @@ impl<Tz: TimeZone> DateTime<Tz> {
 
     fn local(&self) -> NaiveDateTime {
         // Out of range only at the very ends of the range.
-        match self.utc.checked_add_signed(TimeDelta::seconds(
-            self.offset.fix().local_minus_utc() as i64
-        )) {
-            Some(l) => l,
-            None => self.utc,
-        }
+        self.utc
+            .checked_add_signed(TimeDelta::seconds(
+                self.offset.fix().local_minus_utc() as i64
+            ))
+            .unwrap_or(self.utc)
     }
 
     /// Returns the local date (in the date and time's zone).
