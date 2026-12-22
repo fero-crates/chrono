@@ -421,9 +421,8 @@ impl<'a> DelayedFormat<'a> {
             't' => out.push('\t'),
             'Y' | 'C' | 'y' | 'm' | 'b' | 'h' | 'B' | 'd' | 'e' | 'a' | 'A' | 'w' | 'u' | 'U'
             | 'W' | 'G' | 'g' | 'V' | 'j' => {
-                let d = match self.date {
-                    Some(d) => d,
-                    None => return false,
+                let Some(d) = self.date else {
+                    return false;
                 };
                 let y = d.year() as i64;
                 let s = match spec {
@@ -465,9 +464,8 @@ impl<'a> DelayedFormat<'a> {
                 out.push_str(s.as_str());
             }
             'H' | 'k' | 'I' | 'l' | 'P' | 'p' | 'M' | 'S' | 'f' => {
-                let t = match self.time {
-                    Some(t) => t,
-                    None => return false,
+                let Some(t) = self.time else {
+                    return false;
                 };
                 let nano = t.nanosecond() % 1_000_000_000;
                 let s = match spec {
@@ -533,9 +531,8 @@ impl<'a> DelayedFormat<'a> {
                 out.push_str(self.off_name.as_str());
             }
             'z' => {
-                let o = match self.off {
-                    Some(o) => o,
-                    None => return false,
+                let Some(o) = self.off else {
+                    return false;
                 };
                 let s = if colons == 3 {
                     let (sign, a) = if o < 0 { ('-', -o) } else { ('+', o) };
@@ -549,9 +546,8 @@ impl<'a> DelayedFormat<'a> {
                 out.push_str(s.as_str());
             }
             '+' => {
-                let (d, t, o) = match (self.date, self.time, self.off) {
-                    (Some(d), Some(t), Some(o)) => (d, t, o),
-                    _ => return false,
+                let (Some(d), Some(t), Some(o)) = (self.date, self.time, self.off) else {
+                    return false;
                 };
                 let sec = if t.nanosecond() >= 1_000_000_000 {
                     60
@@ -574,9 +570,8 @@ impl<'a> DelayedFormat<'a> {
                 out.push_str(offset_string(o, true, false).as_str());
             }
             's' => {
-                let ts = match self.ts {
-                    Some(t) => t,
-                    None => return false,
+                let Some(ts) = self.ts else {
+                    return false;
                 };
                 out.push_str(num(pad0, ts, 1, '0').as_str());
             }
@@ -730,9 +725,8 @@ impl Parsed {
     pub fn to_naive_date(&self) -> ParseResult<NaiveDate> {
         if let Some(ts) = self.timestamp {
             let local = ts + self.offset.unwrap_or(0);
-            let d = match NaiveDate::from_days(local.div_euclid(86400)) {
-                Some(d) => d,
-                None => return err(ParseErrorKind::OutOfRange),
+            let Some(d) = NaiveDate::from_days(local.div_euclid(86400)) else {
+                return err(ParseErrorKind::OutOfRange);
             };
             return self.verify_date(d);
         }
@@ -831,17 +825,14 @@ impl Parsed {
             .unwrap();
             return Ok(t);
         }
-        let hdiv = match self.hour_div_12 {
-            Some(h) => h,
-            None => return err(ParseErrorKind::NotEnough),
+        let Some(hdiv) = self.hour_div_12 else {
+            return err(ParseErrorKind::NotEnough);
         };
-        let hmod = match self.hour_mod_12 {
-            Some(h) => h,
-            None => return err(ParseErrorKind::NotEnough),
+        let Some(hmod) = self.hour_mod_12 else {
+            return err(ParseErrorKind::NotEnough);
         };
-        let minute = match self.minute {
-            Some(m) => m,
-            None => return err(ParseErrorKind::NotEnough),
+        let Some(minute) = self.minute else {
+            return err(ParseErrorKind::NotEnough);
         };
         let mut second = self.second.unwrap_or(0);
         let mut nano = self.nanosecond.unwrap_or(0);
@@ -870,9 +861,9 @@ impl Parsed {
         if let Some(ts) = self.timestamp {
             // The local date and time of the timestamp at the offset.
             let local = ts + offset as i64;
-            let dt = match NaiveDateTime::from_unix(local, self.nanosecond.unwrap_or(0) as u32) {
-                Some(dt) => dt,
-                None => return err(ParseErrorKind::OutOfRange),
+            let Some(dt) = NaiveDateTime::from_unix(local, self.nanosecond.unwrap_or(0) as u32)
+            else {
+                return err(ParseErrorKind::OutOfRange);
             };
             let mut p = *self;
             p.timestamp = None;
@@ -902,9 +893,8 @@ impl Parsed {
             Some(o) => o as i32,
             None => return err(ParseErrorKind::NotEnough),
         };
-        let fo = match FixedOffset::east_opt(off) {
-            Some(f) => f,
-            None => return err(ParseErrorKind::OutOfRange),
+        let Some(fo) = FixedOffset::east_opt(off) else {
+            return err(ParseErrorKind::OutOfRange);
         };
         let local = self.to_naive_datetime_with_offset(off)?;
         match local.checked_sub_signed(TimeDelta::seconds(off as i64)) {
