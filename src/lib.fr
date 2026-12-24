@@ -40,7 +40,7 @@ mod datetime;
 mod delta;
 pub mod format;
 pub mod naive;
-pub mod offset;
+mod offset;
 
 pub use datetime::{DateTime, SecondsFormat, UNIX_EPOCH};
 pub use delta::{Duration, OutOfRangeError, TimeDelta};

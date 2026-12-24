@@ -1,4 +1,4 @@
-//! Time zones, as `chrono::offset`: the [`TimeZone`](crate::TimeZone)
+//! Time zones: the [`TimeZone`](crate::TimeZone)
 //! trait, [`Utc`](crate::Utc),
 //! [`FixedOffset`](crate::FixedOffset) and
 //! [`Local`](crate::Local) (the system's zone), and

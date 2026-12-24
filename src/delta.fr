@@ -15,7 +15,7 @@ const MAX_NANOS: i32 = 807_000_000;
 /// million years: ±`i64::MAX` milliseconds).
 ///
 /// It displays in the ISO 8601 duration format (`PT86400S`), and converts
-/// to and from [`std::time::Duration`](std::time::Duration), which cannot
+/// to and from `std::time::Duration`, which cannot
 /// be negative.
 ///
 /// # Examples
@@ -355,7 +355,7 @@ impl TimeDelta {
         })
     }
 
-    /// Converts the span to a [`std::time::Duration`](std::time::Duration).
+    /// Converts the span to a `std::time::Duration`.
     ///
     /// # Errors
     ///
@@ -382,7 +382,7 @@ impl TimeDelta {
         ))
     }
 
-    /// Converts a [`std::time::Duration`](std::time::Duration) to a span.
+    /// Converts a `std::time::Duration` to a span.
     ///
     /// # Errors
     ///
