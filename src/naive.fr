@@ -327,7 +327,7 @@ pub struct ParseWeekdayError {}
 
 impl Display for ParseWeekdayError {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str("ParseWeekdayError { _dummy: () }")
+        f.write_str("failed to parse weekday")
     }
 }
 
@@ -540,7 +540,7 @@ pub struct ParseMonthError {}
 
 impl Display for ParseMonthError {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
-        f.write_str("ParseMonthError { _dummy: () }")
+        f.write_str("failed to parse month")
     }
 }
 
@@ -859,7 +859,7 @@ pub trait Datelike: Sized {
     /// assert_eq!(d.with_month0(12), None);
     /// ```
     fn with_month0(&self, month0: u32) -> Option<Self> {
-        self.with_month(month0 + 1)
+        self.with_month(month0.checked_add(1)?)
     }
 
     /// Makes a new value with the day of the month (starting from 0)
@@ -876,7 +876,7 @@ pub trait Datelike: Sized {
     /// assert_eq!(d.with_day0(0), NaiveDate::from_ymd_opt(2015, 3, 1));
     /// ```
     fn with_day0(&self, day0: u32) -> Option<Self> {
-        self.with_day(day0 + 1)
+        self.with_day(day0.checked_add(1)?)
     }
 
     /// Makes a new value with the day of the year (starting from 0)
@@ -893,7 +893,7 @@ pub trait Datelike: Sized {
     /// assert_eq!(d.with_ordinal0(0), NaiveDate::from_ymd_opt(2015, 1, 1));
     /// ```
     fn with_ordinal0(&self, ordinal0: u32) -> Option<Self> {
-        self.with_ordinal(ordinal0 + 1)
+        self.with_ordinal(ordinal0.checked_add(1)?)
     }
 
     /// Returns the absolute year number starting from 1, with a flag that
@@ -2322,7 +2322,7 @@ pub struct NaiveWeek {
 
 impl NaiveWeek {
     /// Returns the first day of the week (the day of the week it starts
-    /// on, on or before the date).
+    /// on, on or before the date), clamped to [`NaiveDate::MIN`].
     ///
     /// # Examples
     ///
@@ -2336,13 +2336,11 @@ impl NaiveWeek {
     /// ```
     pub fn first_day(&self) -> NaiveDate {
         let back = self.date.weekday().days_since(self.start);
-        NaiveDate {
-            days: self.date.days - back as i32,
-        }
+        NaiveDate::from_days(self.date.days as i64 - back as i64).unwrap_or(NaiveDate::MIN)
     }
 
-    /// Returns the last day of the week (six days after
-    /// [`Self::first_day`]).
+    /// Returns the last day of the week (six days after the week's start),
+    /// clamped to [`NaiveDate::MAX`].
     ///
     /// # Examples
     ///
@@ -2354,9 +2352,9 @@ impl NaiveWeek {
     /// assert_eq!(d.week(Weekday::Thu).last_day(), d);
     /// ```
     pub fn last_day(&self) -> NaiveDate {
-        NaiveDate {
-            days: self.first_day().days + 6,
-        }
+        let back = self.date.weekday().days_since(self.start);
+        let forward = 6 - back;
+        NaiveDate::from_days(self.date.days as i64 + forward as i64).unwrap_or(NaiveDate::MAX)
     }
 }
 

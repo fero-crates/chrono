@@ -33,6 +33,13 @@
 //!
 //! let _now = Utc::now(); // the current time
 //! ```
+//!
+//! # Features
+//!
+//! - `serde` (enabled by default): implements `serde::Serialize` and `serde::Deserialize` for
+//!   [`DateTime`](crate::DateTime), [`NaiveDateTime`](crate::NaiveDateTime),
+//!   [`NaiveDate`](crate::NaiveDate), and [`NaiveTime`](crate::NaiveTime). Disable with
+//!   `default-features = false` for a zero-dependency build.
 
 #![deny(missing_docs)]
 
@@ -46,8 +53,9 @@ pub use datetime::{DateTime, SecondsFormat, UNIX_EPOCH};
 pub use delta::{Duration, OutOfRangeError, TimeDelta};
 pub use format::{DelayedFormat, ParseError, ParseErrorKind, ParseResult};
 pub use naive::{
-    Datelike, Days, IsoWeek, Month, Months, NaiveDate, NaiveDateTime, NaiveTime, NaiveWeek,
-    ParseMonthError, ParseWeekdayError, Timelike, Weekday,
+    Datelike, Days, IsoWeek, Month, Months, NaiveDate, NaiveDateDaysIterator, NaiveDateTime,
+    NaiveDateWeeksIterator, NaiveTime, NaiveWeek, ParseMonthError, ParseWeekdayError, Timelike,
+    Weekday,
 };
 pub use offset::{FixedOffset, Local, LocalResult, MappedLocalResult, Offset, TimeZone, Utc};
 
@@ -60,4 +68,5 @@ pub mod prelude {
     };
 }
 
+#[cfg(feature = "serde")]
 mod serde_impl;

@@ -1,0 +1,108 @@
+use chrono::{
+    Datelike, FixedOffset, Local, Month, NaiveDate, NaiveDateDaysIterator, NaiveDateWeeksIterator,
+    ParseErrorKind, Utc, Weekday, format,
+};
+
+#[test]
+fn week_number_out_of_range_year_does_not_panic() {
+    let err_u = NaiveDate::parse_from_str("+300000 1 1", "%Y %U %w").unwrap_err();
+    assert_eq!(err_u.kind(), ParseErrorKind::OutOfRange);
+
+    let err_w = NaiveDate::parse_from_str("+300000 1 1", "%Y %W %u").unwrap_err();
+    assert_eq!(err_w.kind(), ParseErrorKind::OutOfRange);
+
+    let err_neg = NaiveDate::parse_from_str("-300000 1 1", "%Y %U %w").unwrap_err();
+    assert_eq!(err_neg.kind(), ParseErrorKind::OutOfRange);
+
+    let err_huge = NaiveDate::parse_from_str("+4294969320-01-01", "%Y-%m-%d").unwrap_err();
+    assert_eq!(err_huge.kind(), ParseErrorKind::OutOfRange);
+}
+
+#[test]
+fn fixed_offset_bounds_validation() {
+    assert_eq!(
+        "+99:00".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        "+24:00".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        "-24:00".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        "+00:60".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        "+00:00:60".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        "+00:00:99".parse::<FixedOffset>().unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        format::parse("+99:00", "%:z").unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+    assert_eq!(
+        format::parse("+00:00:99", "%::z").unwrap_err().kind(),
+        ParseErrorKind::OutOfRange
+    );
+
+    let max_east = "+23:59:59".parse::<FixedOffset>().unwrap();
+    assert_eq!(max_east.local_minus_utc(), 86399);
+    let max_west = "-23:59:59".parse::<FixedOffset>().unwrap();
+    assert_eq!(max_west.local_minus_utc(), -86399);
+    let tokyo = "+09:00".parse::<FixedOffset>().unwrap();
+    assert_eq!(tokyo.local_minus_utc(), 9 * 3600);
+}
+
+#[test]
+fn naive_week_clamps_at_date_bounds() {
+    for start in [Weekday::Mon, Weekday::Sun] {
+        let min_week = NaiveDate::MIN.week(start);
+        assert_eq!(min_week.first_day(), NaiveDate::MIN);
+        assert!(min_week.last_day() >= NaiveDate::MIN);
+        assert!(min_week.last_day() <= NaiveDate::MAX);
+
+        let max_week = NaiveDate::MAX.week(start);
+        assert!(max_week.first_day() >= NaiveDate::MIN);
+        assert!(max_week.first_day() <= NaiveDate::MAX);
+        assert_eq!(max_week.last_day(), NaiveDate::MAX);
+    }
+}
+
+#[test]
+fn datelike_zero_indexed_overflow_returns_none() {
+    let d = NaiveDate::from_ymd_opt(2024, 5, 6).unwrap();
+    assert_eq!(d.with_month0(u32::MAX), None);
+    assert_eq!(d.with_day0(u32::MAX), None);
+    assert_eq!(d.with_ordinal0(u32::MAX), None);
+}
+
+#[test]
+fn parse_weekday_and_month_error_display() {
+    let we = "Funday".parse::<Weekday>().unwrap_err();
+    assert_eq!(we.to_string(), "failed to parse weekday");
+
+    let me = "Smarch".parse::<Month>().unwrap_err();
+    assert_eq!(me.to_string(), "failed to parse month");
+}
+
+#[test]
+fn root_reexports_and_local_offset() {
+    let d = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+    let mut days_it: NaiveDateDaysIterator = d.iter_days();
+    assert_eq!(days_it.next(), Some(d));
+    let mut weeks_it: NaiveDateWeeksIterator = d.iter_weeks();
+    assert_eq!(weeks_it.next(), Some(d));
+
+    let local = Local::now();
+    let utc = Utc::now();
+    let diff = local.timestamp() - utc.timestamp();
+    assert!(diff > -60 && diff < 60);
+}

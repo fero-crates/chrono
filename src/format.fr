@@ -164,6 +164,10 @@ pub(crate) fn not_enough() -> ParseError {
     ParseError(ParseErrorKind::NotEnough)
 }
 
+pub(crate) fn out_of_range() -> ParseError {
+    ParseError(ParseErrorKind::OutOfRange)
+}
+
 // --- Helpers -----------------------------------------------------------------
 
 /// "", ".fff", ".ffffff" or ".fffffffff": the digits a nanosecond count
@@ -724,7 +728,9 @@ impl Parsed {
     /// A [`ParseError`] if the fields do not give a date, or a valid one.
     pub fn to_naive_date(&self) -> ParseResult<NaiveDate> {
         if let Some(ts) = self.timestamp {
-            let local = ts + self.offset.unwrap_or(0);
+            let Some(local) = ts.checked_add(self.offset.unwrap_or(0)) else {
+                return err(ParseErrorKind::OutOfRange);
+            };
             let Some(d) = NaiveDate::from_days(local.div_euclid(86400)) else {
                 return err(ParseErrorKind::OutOfRange);
             };
@@ -732,17 +738,28 @@ impl Parsed {
         }
         let year = self.year_full()?;
         let d = if let (Some(y), Some(m), Some(day)) = (year, self.month, self.day) {
+            if y < i32::MIN as i64 || y > i32::MAX as i64 {
+                return err(ParseErrorKind::OutOfRange);
+            }
             match NaiveDate::from_ymd_opt(y as i32, m as u32, day as u32) {
                 Some(d) => d,
                 None => return err(ParseErrorKind::OutOfRange),
             }
         } else if let (Some(y), Some(o)) = (year, self.ordinal) {
+            if y < i32::MIN as i64 || y > i32::MAX as i64 {
+                return err(ParseErrorKind::OutOfRange);
+            }
             match NaiveDate::from_yo_opt(y as i32, o as u32) {
                 Some(d) => d,
                 None => return err(ParseErrorKind::OutOfRange),
             }
         } else if let (Some(y), Some(w), Some(wd)) = (year, self.week_from_sun, self.weekday) {
-            let jan1 = NaiveDate::from_ymd_opt(y as i32, 1, 1).unwrap();
+            if y < i32::MIN as i64 || y > i32::MAX as i64 {
+                return err(ParseErrorKind::OutOfRange);
+            }
+            let Some(jan1) = NaiveDate::from_ymd_opt(y as i32, 1, 1) else {
+                return err(ParseErrorKind::OutOfRange);
+            };
             let first_sun = (7 - jan1.weekday().num_days_from_sunday()) % 7;
             let ord = first_sun as i64 + (w - 1) * 7 + wd.num_days_from_sunday() as i64 + 1;
             match NaiveDate::from_days(jan1.days() + ord - 1) {
@@ -756,7 +773,12 @@ impl Parsed {
                 None => return err(ParseErrorKind::OutOfRange),
             }
         } else if let (Some(y), Some(w), Some(wd)) = (year, self.week_from_mon, self.weekday) {
-            let jan1 = NaiveDate::from_ymd_opt(y as i32, 1, 1).unwrap();
+            if y < i32::MIN as i64 || y > i32::MAX as i64 {
+                return err(ParseErrorKind::OutOfRange);
+            }
+            let Some(jan1) = NaiveDate::from_ymd_opt(y as i32, 1, 1) else {
+                return err(ParseErrorKind::OutOfRange);
+            };
             let first_mon = (7 - jan1.weekday().num_days_from_monday()) % 7;
             let ord = first_mon as i64 + (w - 1) * 7 + wd.num_days_from_monday() as i64 + 1;
             match NaiveDate::from_days(jan1.days() + ord - 1) {
@@ -772,6 +794,9 @@ impl Parsed {
         } else if let (Some(iy), Some(w), Some(wd)) =
             (self.isoyear_full(), self.isoweek, self.weekday)
         {
+            if iy < i32::MIN as i64 || iy > i32::MAX as i64 {
+                return err(ParseErrorKind::OutOfRange);
+            }
             match NaiveDate::from_isoywd_opt(iy as i32, w as u32, wd) {
                 Some(d) => d,
                 None => return err(ParseErrorKind::OutOfRange),
@@ -1057,6 +1082,9 @@ impl Scan {
         };
         self.i += 1;
         let h = self.fixed2()?;
+        if h >= 24 {
+            return err(ParseErrorKind::OutOfRange);
+        }
         let save = self.i;
         if self.peek() == Some(':') {
             self.i += 1;
@@ -1080,7 +1108,12 @@ impl Scan {
             let save2 = self.i;
             self.i += 1;
             match self.fixed2() {
-                Ok(x) => s = x,
+                Ok(x) => {
+                    if x >= 60 {
+                        return err(ParseErrorKind::OutOfRange);
+                    }
+                    s = x;
+                }
                 Err(_) => self.i = save2,
             }
         }
@@ -1541,7 +1574,7 @@ pub(crate) fn parse_rfc2822(s: &str) -> ParseResult<DateTime<FixedOffset>> {
             sc.i += 1;
             let oh = sc.fixed2()?;
             let om = sc.fixed2()?;
-            if om > 59 {
+            if oh > 23 || om > 59 {
                 return err(ParseErrorKind::OutOfRange);
             }
             sign * (oh * 3600 + om * 60)

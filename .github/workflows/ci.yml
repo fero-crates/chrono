@@ -39,8 +39,21 @@ jobs:
       - name: Check
         run: fero check --all-targets -D warnings
 
+      - name: Check (no default features)
+        run: fero check --all-targets --no-default-features -D warnings
+
+      - name: Check (js-wasm32)
+        if: runner.os == 'Linux'
+        run: fero build --target js-wasm32
+
       - name: Test
-        run: fero test --check -D warnings
+        run: fero test
+
+      - name: Test (no default features)
+        run: fero test --no-default-features
+
+      - name: Test (all features)
+        run: fero test --all-features
 
       - name: Docs
         run: fero doc --no-deps -D warnings

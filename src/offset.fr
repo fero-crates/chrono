@@ -434,10 +434,13 @@ impl FromStr for FixedOffset {
     type Err = ParseError;
     fn from_str(s: &str) -> Result<FixedOffset, ParseError> {
         let p = format::parse(s, "%#z")?;
-        match p.offset() {
-            Some(o) => Ok(FixedOffset { local_minus_utc: o }),
-            None => Err(format::not_enough()),
-        }
+        let Some(o) = p.offset() else {
+            return Err(format::not_enough());
+        };
+        let Some(fo) = FixedOffset::east_opt(o) else {
+            return Err(format::out_of_range());
+        };
+        Ok(fo)
     }
 }
 
@@ -527,9 +530,25 @@ impl TimeZone for Local {
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "js")))]
+#[repr(C)]
+struct Tm {
+    _tm_sec: i32,
+    _tm_min: i32,
+    _tm_hour: i32,
+    _tm_mday: i32,
+    _tm_mon: i32,
+    _tm_year: i32,
+    _tm_wday: i32,
+    _tm_yday: i32,
+    _tm_isdst: i32,
+    tm_gmtoff: isize,
+    _tm_zone: *const u8,
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "js")))]
 #[nonblocking]
 extern "C" {
-    fn localtime_r(t: *const i64, tm: *mut u8) -> *mut u8;
+    fn localtime_r(t: *const i64, tm: *mut Tm) -> *mut Tm;
 }
 
 // js-wasm32: the browser's (Date's getTimezoneOffset, in minutes west).
@@ -548,13 +567,25 @@ fn local_offset_at(secs: i64) -> i32 {
 // struct tm: nine ints, then (macOS, Linux, Android) long tm_gmtoff.
 #[cfg(not(any(target_os = "windows", target_os = "js")))]
 fn local_offset_at(secs: i64) -> i32 {
-    let mut tm = [0u64; 8];
+    let mut tm = Tm {
+        _tm_sec: 0,
+        _tm_min: 0,
+        _tm_hour: 0,
+        _tm_mday: 0,
+        _tm_mon: 0,
+        _tm_year: 0,
+        _tm_wday: 0,
+        _tm_yday: 0,
+        _tm_isdst: 0,
+        tm_gmtoff: 0,
+        _tm_zone: std::ptr::null(),
+    };
     let t = secs;
-    let r = unsafe { localtime_r(&t as *const i64, &mut tm as *mut [u64; 8] as *mut u8) };
+    let r = unsafe { localtime_r(&t as *const i64, &mut tm as *mut Tm) };
     if r.is_null() {
         return 0;
     }
-    tm[5] as i64 as i32
+    tm.tm_gmtoff as i32
 }
 
 #[cfg(target_os = "windows")]
