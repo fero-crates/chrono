@@ -1,6 +1,6 @@
 use chrono::{
-    Datelike, FixedOffset, Local, Month, NaiveDate, NaiveDateDaysIterator, NaiveDateWeeksIterator,
-    ParseErrorKind, Utc, Weekday, format,
+    DateTime, Datelike, FixedOffset, Local, Month, NaiveDate, NaiveDateDaysIterator, NaiveDateTime,
+    NaiveDateWeeksIterator, ParseErrorKind, TimeDelta, TimeZone, Utc, Weekday, format,
 };
 
 #[test]
@@ -105,4 +105,73 @@ fn root_reexports_and_local_offset() {
     let utc = Utc::now();
     let diff = local.timestamp() - utc.timestamp();
     assert!(diff > -60 && diff < 60);
+}
+
+#[test]
+fn leap_seconds_survive_offsets() {
+    for s in [
+        "2016-12-31T23:59:60+00:00",
+        "2016-12-31T23:59:60.500+00:00",
+        "2000-04-18T00:18:60.123+23:59",
+        "2017-01-01T08:59:60+09:00",
+    ] {
+        let t = DateTime::parse_from_rfc3339(s).unwrap();
+        assert_eq!(t.to_rfc3339(), s);
+        assert_eq!(t.with_timezone(&Utc).with_timezone(t.offset()).to_rfc3339(), s);
+    }
+    let t: DateTime<Utc> = "2016-12-31T23:59:60Z".parse().unwrap();
+    assert_eq!(t.to_string(), "2016-12-31 23:59:60 UTC");
+    assert_eq!(t.to_rfc2822(), "Sat, 31 Dec 2016 23:59:60 +0000");
+    assert_eq!(t.timestamp(), 1_483_228_799);
+    assert_eq!(t.timestamp_subsec_nanos(), 1_000_000_000);
+    let local = NaiveDate::from_ymd_opt(2016, 12, 31)
+        .unwrap()
+        .and_hms_milli_opt(23, 59, 59, 1_250);
+    let t = Utc.from_local_datetime(&local.unwrap()).unwrap();
+    assert_eq!(t.format("%T%.3f").to_string(), "23:59:60.250");
+    // Leaving it by a duration
+    assert_eq!((t + TimeDelta::milliseconds(700)).to_rfc3339(), "2016-12-31T23:59:60.950+00:00");
+    assert_eq!((t + TimeDelta::milliseconds(750)).to_rfc3339(), "2017-01-01T00:00:00+00:00");
+    assert_eq!((t - TimeDelta::milliseconds(300)).to_rfc3339(), "2016-12-31T23:59:59.950+00:00");
+}
+
+#[test]
+fn rfc3339_years_out_of_four_digits_round_trip() {
+    for (year, text) in [
+        (12345, "+12345-01-02"),
+        (-593, "-0593-01-02"),
+        (0, "0000-01-02"),
+    ] {
+        let t = Utc.with_ymd_and_hms(year, 1, 2, 3, 4, 5).unwrap();
+        assert_eq!(t.to_rfc3339(), format!("{}T03:04:05+00:00", text));
+        assert_eq!(t.to_rfc3339().parse::<DateTime<Utc>>(), Ok(t));
+    }
+}
+
+#[test]
+fn contradicting_fields_are_errors() {
+    // 2024-01-18 is a Thursday in week 2 (from Sunday) and week 3 (from Monday).
+    assert!(NaiveDate::parse_from_str("2024-01-18 02", "%Y-%m-%d %U").is_ok());
+    assert!(NaiveDate::parse_from_str("2024-01-18 10", "%Y-%m-%d %U").is_err());
+    assert!(NaiveDate::parse_from_str("2024-01-18 03", "%Y-%m-%d %W").is_ok());
+    assert!(NaiveDate::parse_from_str("2024-01-18 02", "%Y-%m-%d %W").is_err());
+    // 965170998 is at 23:03:18.
+    let secs = NaiveDateTime::parse_from_str;
+    assert!(secs("965170998 23", "%s %H").is_ok());
+    assert!(secs("965170998 11", "%s %H").is_err());
+    assert!(secs("965170998 03", "%s %M").is_ok());
+    assert!(secs("965170998 19", "%s %S").is_err());
+}
+
+#[test]
+fn lenient_offset_and_nested_comments() {
+    let t = DateTime::parse_from_str("2024-05-06 07:08:09 Z", "%F %T %#z").unwrap();
+    assert_eq!(t.to_rfc3339(), "2024-05-06T07:08:09+00:00");
+    assert!(DateTime::parse_from_str("2024-05-06 07:08:09 Z", "%F %T %z").is_err());
+    let plain = DateTime::parse_from_rfc2822("Mon, 6 May 2024 07:08:09 +0000").unwrap();
+    for comment in ["(a (b))", "(a) (b)", "(a \\) b)"] {
+        let s = format!("Mon, 6 May 2024 07:08:09 +0000 {}", comment);
+        assert_eq!(DateTime::parse_from_rfc2822(&s), Ok(plain), "{}", s);
+    }
+    assert!(DateTime::parse_from_rfc2822("Mon, 6 May 2024 07:08:09 +0000 (a (b)) c").is_err());
 }

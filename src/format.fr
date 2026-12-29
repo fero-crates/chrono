@@ -84,7 +84,7 @@
 use std::fmt::{self, Debug, Display, Formatter};
 
 use crate::{
-    DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike, Weekday,
+    DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Weekday,
     naive::MONTH_NAMES,
     offset::{FixedOffset, LocalResult, Offset, TimeZone},
 };
@@ -199,7 +199,7 @@ pub(crate) fn offset_string(off: i32, colon: bool, seconds: bool) -> String {
     }
 }
 
-fn year_str(y: i64, width: usize, pad: char) -> String {
+pub(crate) fn year_str(y: i64, width: usize, pad: char) -> String {
     if y >= 0 && y <= 9999 {
         return pad_num(y, width, pad);
     }
@@ -297,6 +297,16 @@ pub struct DelayedFormat<'a> {
     off_name: String,
     ts: Option<i64>,
     fmt: &'a str,
+}
+
+/// What stands between `%` and the letter of a specifier.
+struct ItemFlags {
+    /// `x` for `-` (no padding), or the character to pad with, or `\0`.
+    pad: char,
+    colons: i32,
+    hash: bool,
+    dot: bool,
+    digits: usize,
 }
 
 impl<'a> DelayedFormat<'a> {
@@ -402,23 +412,28 @@ impl<'a> DelayedFormat<'a> {
                 }
                 continue;
             }
-            if !self.item(out, spec, pad, colons, hash, dot, digits) {
+            let flags = ItemFlags {
+                pad,
+                colons,
+                hash,
+                dot,
+                digits,
+            };
+            if !self.item(out, spec, flags) {
                 return false;
             }
         }
         true
     }
 
-    fn item(
-        &self,
-        out: &mut String,
-        spec: char,
-        pad0: char,
-        colons: i32,
-        hash: bool,
-        dot: bool,
-        digits: usize,
-    ) -> bool {
+    fn item(&self, out: &mut String, spec: char, flags: ItemFlags) -> bool {
+        let ItemFlags {
+            pad: pad0,
+            colons,
+            hash,
+            dot,
+            digits,
+        } = flags;
         match spec {
             '%' => out.push('%'),
             'n' => out.push('\n'),
@@ -444,15 +459,13 @@ impl<'a> DelayedFormat<'a> {
                     'u' => num(pad0, d.weekday().number_from_monday() as i64, 1, '0'),
                     'U' => num(
                         pad0,
-                        ((d.ordinal() as i64 - 1) + 7 - d.weekday().num_days_from_sunday() as i64)
-                            / 7,
+                        week_of_year(d, d.weekday().num_days_from_sunday()),
                         2,
                         '0',
                     ),
                     'W' => num(
                         pad0,
-                        ((d.ordinal() as i64 - 1) + 7 - d.weekday().num_days_from_monday() as i64)
-                            / 7,
+                        week_of_year(d, d.weekday().num_days_from_monday()),
                         2,
                         '0',
                     ),
@@ -830,7 +843,13 @@ impl Parsed {
                 .map_or(true, |v| v == d.iso_week().year() as i64)
             && self
                 .isoweek
-                .map_or(true, |v| v == d.iso_week().week() as i64);
+                .map_or(true, |v| v == d.iso_week().week() as i64)
+            && self.week_from_sun.map_or(true, |v| {
+                v == week_of_year(d, d.weekday().num_days_from_sunday())
+            })
+            && self.week_from_mon.map_or(true, |v| {
+                v == week_of_year(d, d.weekday().num_days_from_monday())
+            });
         if ok {
             Ok(d)
         } else {
@@ -893,12 +912,15 @@ impl Parsed {
             let mut p = *self;
             p.timestamp = None;
             p.verify_date(dt.date())?;
-            if p.hour_div_12.is_some() || p.minute.is_some() {
-                if let Ok(t) = p.to_naive_time() {
-                    if t.secs() != dt.time().secs() {
-                        return err(ParseErrorKind::Impossible);
-                    }
-                }
+            let hour = dt.hour() as i64;
+            let second = dt.second() as i64;
+            let ok = p.hour_div_12.map_or(true, |v| v == hour / 12)
+                && p.hour_mod_12.map_or(true, |v| v == hour % 12)
+                && p.minute.map_or(true, |v| v == dt.minute() as i64)
+                && p.second
+                    .map_or(true, |v| v == second || (v == 60 && second == 59));
+            if !ok {
+                return err(ParseErrorKind::Impossible);
             }
             return Ok(dt);
         }
@@ -922,7 +944,7 @@ impl Parsed {
             return err(ParseErrorKind::OutOfRange);
         };
         let local = self.to_naive_datetime_with_offset(off)?;
-        match local.checked_sub_signed(TimeDelta::seconds(off as i64)) {
+        match local.checked_shift(-off) {
             Some(utc) => Ok(DateTime::from_naive_utc_and_offset(utc, fo)),
             None => err(ParseErrorKind::OutOfRange),
         }
@@ -955,6 +977,12 @@ impl Parsed {
             LocalResult::None => err(ParseErrorKind::Impossible),
         }
     }
+}
+
+/// The number of the week of the year of `d`, which is `weekday` days after the first day of its
+/// week. Week 1 begins with the first such day of the year.
+fn week_of_year(d: NaiveDate, weekday: u32) -> i64 {
+    (d.ordinal() as i64 + 6 - weekday as i64) / 7
 }
 
 fn is_space(c: char) -> bool {
@@ -1390,7 +1418,7 @@ fn parse_into(p: &mut Parsed, sc: &mut Scan, fmt: &str) -> ParseResult<()> {
             }
             'z' => {
                 sc.skip_space();
-                let v = sc.offset(hash || colons == 3, false)?;
+                let v = sc.offset(hash || colons == 3, hash)?;
                 set(&mut p.offset, v)?;
             }
             '+' => {
@@ -1607,12 +1635,20 @@ pub(crate) fn parse_rfc2822(s: &str) -> ParseResult<DateTime<FixedOffset>> {
     set(&mut p.offset, off)?;
     // Trailing comments and spaces.
     sc.skip_space();
-    if sc.peek() == Some('(') {
-        while sc.i < sc.s.len() && sc.s[sc.i] != ')' {
+    while sc.peek() == Some('(') {
+        let mut depth = 0;
+        while let Some(c) = sc.peek() {
             sc.i += 1;
-        }
-        if sc.i < sc.s.len() {
-            sc.i += 1;
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                // A backslash quotes the next character.
+                '\\' if sc.i < sc.s.len() => sc.i += 1,
+                _ => {}
+            }
+            if depth == 0 {
+                break;
+            }
         }
         sc.skip_space();
     }

@@ -20,7 +20,7 @@ use std::{
 };
 
 use crate::{
-    DateTime, NaiveDate, NaiveDateTime, TimeDelta,
+    DateTime, NaiveDate, NaiveDateTime,
     format::{self, ParseError},
 };
 
@@ -239,7 +239,7 @@ pub trait TimeZone: Sized + Clone {
 }
 
 fn to_utc<O: Offset>(local: &NaiveDateTime, o: &O) -> Option<NaiveDateTime> {
-    local.checked_sub_signed(TimeDelta::seconds(o.fix().local_minus_utc() as i64))
+    local.checked_shift(-o.fix().local_minus_utc())
 }
 
 // --- Utc ---------------------------------------------------------------------
@@ -595,18 +595,74 @@ extern "C" {
     fn _mkgmtime64(tm: *mut u8) -> i64;
 }
 
-// Windows' struct tm has no tm_gmtoff: the local fields read as UTC.
+// Windows' struct tm has no tm_gmtoff: the local fields read as UTC. The C library knows only the
+// years 1970 to 3000; local_offset_by_rule does the rest.
 #[cfg(target_os = "windows")]
 fn local_offset_at(secs: i64) -> i32 {
+    // Its local time must be after 1970 too.
+    if secs < 2 * 86400 {
+        return local_offset_by_rule(secs);
+    }
     let mut tm = [0u32; 9];
     let t = secs;
     if unsafe { _localtime64_s(&mut tm as *mut [u32; 9] as *mut u8, &t as *const i64) } != 0 {
-        return 0;
+        return local_offset_by_rule(secs);
     }
     let local = unsafe { _mkgmtime64(&mut tm as *mut [u32; 9] as *mut u8) };
     if local == -1 {
-        0
+        local_offset_by_rule(secs)
     } else {
         (local - secs) as i32
     }
+}
+
+/// Windows' date and time: year, month, day of the week, day, hour, minute, second, milliseconds.
+#[cfg(target_os = "windows")]
+type SystemTime = [u16; 8];
+
+#[cfg(target_os = "windows")]
+#[nonblocking]
+extern "C" {
+    fn SystemTimeToTzSpecificLocalTimeEx(
+        zone: *const u8,
+        utc: *const SystemTime,
+        local: *mut SystemTime,
+    ) -> i32;
+}
+
+/// The offset by the rules that Windows has for the current zone.
+#[cfg(target_os = "windows")]
+fn local_offset_by_rule(secs: i64) -> i32 {
+    use crate::{Datelike, Timelike};
+
+    // The calendar repeats every 400 years. SystemTime begins in 1601.
+    const CYCLE: i64 = 146_097 * 86400;
+    const FIRST: i64 = -11_644_473_600 + 86400;
+    const LAST: i64 = FIRST + 20 * CYCLE;
+    let at = if secs < FIRST || secs > LAST {
+        FIRST + (secs - FIRST).rem_euclid(CYCLE)
+    } else {
+        secs
+    };
+    let Some(t) = NaiveDateTime::from_unix(at, 0) else {
+        return 0;
+    };
+    let utc: SystemTime = [
+        t.year() as u16,
+        t.month() as u16,
+        0,
+        t.day() as u16,
+        t.hour() as u16,
+        t.minute() as u16,
+        t.second() as u16,
+        0,
+    ];
+    let mut local: SystemTime = [0; 8];
+    let ok = unsafe { SystemTimeToTzSpecificLocalTimeEx(std::ptr::null(), &utc, &mut local) };
+    let day = NaiveDate::from_ymd_opt(local[0] as i32, local[1] as u32, local[3] as u32);
+    let (true, Some(day)) = (ok != 0, day) else {
+        return 0;
+    };
+    let clock = local[4] as i64 * 3600 + local[5] as i64 * 60 + local[6] as i64;
+    (day.days() * 86400 + clock - at) as i32
 }

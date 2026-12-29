@@ -84,9 +84,7 @@ impl<Tz: TimeZone> DateTime<Tz> {
     fn local(&self) -> NaiveDateTime {
         // Out of range only at the very ends of the range.
         self.utc
-            .checked_add_signed(TimeDelta::seconds(
-                self.offset.fix().local_minus_utc() as i64
-            ))
+            .checked_shift(self.offset.fix().local_minus_utc())
             .unwrap_or(self.utc)
     }
 
@@ -300,7 +298,7 @@ impl<Tz: TimeZone> DateTime<Tz> {
         let l = self.local();
         let off = format::offset_string(self.offset.fix().local_minus_utc(), false, false);
         let month = &crate::naive::MONTH_NAMES[l.month() as usize - 1][0..3];
-        format!("{}, {} {} {:04} {:02}:{:02}:{:02} {}", l.weekday(), l.day(), month, l.year(), l.hour(), l.minute(), l.second(), off)
+        format!("{}, {} {} {:04} {:02}:{:02}:{:02} {}", l.weekday(), l.day(), month, l.year(), l.hour(), l.minute(), l.second() + l.nanosecond() / 1_000_000_000, off)
     }
 
     /// Returns the date and time in the RFC 3339 (ISO 8601) format, such
@@ -335,18 +333,9 @@ impl<Tz: TimeZone> DateTime<Tz> {
     pub fn to_rfc3339_opts(&self, secform: SecondsFormat, use_z: bool) -> String {
         let l = self.local();
         let mut s = String::new();
-        let y = l.year();
-        if y >= 0 && y <= 9999 {
-            let _ = std::fmt::write(&mut s, format_args!("{:04}", y));
-        } else {
-            let _ = std::fmt::write(&mut s, format_args!("{}", y));
-        }
+        s.push_str(&format::year_str(l.year() as i64, 4, '0'));
         let nano = l.nanosecond() % 1_000_000_000;
-        let sec = if l.nanosecond() >= 1_000_000_000 {
-            60
-        } else {
-            l.second()
-        };
+        let sec = l.second() + l.nanosecond() / 1_000_000_000;
         let _ = std::fmt::write(
             &mut s,
             format_args!(

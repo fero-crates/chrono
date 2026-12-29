@@ -2531,16 +2531,39 @@ impl NaiveTime {
     /// assert_eq!(t.overflowing_add_signed(TimeDelta::hours(2)), (NaiveTime::from_hms_opt(1, 0, 0).unwrap(), 86_400));
     /// assert_eq!(t.overflowing_add_signed(TimeDelta::hours(-1)), (NaiveTime::from_hms_opt(22, 0, 0).unwrap(), 0));
     /// ```
+    ///
+    /// A time in a leap second stays in it when `d` does not lead out of it, and the leap second is
+    /// not counted when it does:
+    ///
+    /// ```
+    /// use chrono::{NaiveTime, TimeDelta};
+    ///
+    /// let leap = NaiveTime::from_hms_milli_opt(23, 59, 59, 1_300).unwrap();
+    /// assert_eq!(leap + TimeDelta::zero(), leap);
+    /// assert_eq!(leap + TimeDelta::seconds(10), NaiveTime::from_hms_milli_opt(0, 0, 9, 300).unwrap());
+    /// assert_eq!(leap - TimeDelta::seconds(10), NaiveTime::from_hms_milli_opt(23, 59, 50, 300).unwrap());
+    /// ```
     pub fn overflowing_add_signed(&self, d: TimeDelta) -> (NaiveTime, i64) {
         let (ds, dn) = d.parts();
-        let frac = if self.frac >= 1_000_000_000 {
-            self.frac - 1_000_000_000
-        } else {
-            self.frac
-        };
-        let leap = if self.frac >= 1_000_000_000 { 1 } else { 0 };
-        let mut nanos = frac as i64 + dn as i64;
-        let mut secs = self.secs as i64 + leap + ds + nanos.div_euclid(1_000_000_000);
+        let mut start = self.secs as i64;
+        let mut frac = self.frac as i64;
+        if frac >= 1_000_000_000 {
+            // In a leap second: stay in it, or leave it in the direction of `d`.
+            let sum = i128::from(ds) * 1_000_000_000 + i128::from(dn) + i128::from(frac);
+            if sum >= 1_000_000_000 && sum < 2_000_000_000 {
+                let t = NaiveTime {
+                    secs: self.secs,
+                    frac: sum as u32,
+                };
+                return (t, 0);
+            }
+            frac -= 1_000_000_000;
+            if sum < 1_000_000_000 {
+                start += 1;
+            }
+        }
+        let mut nanos = frac + dn as i64;
+        let mut secs = start + ds + nanos.div_euclid(1_000_000_000);
         nanos = nanos.rem_euclid(1_000_000_000);
         let day = secs.div_euclid(86400);
         secs = secs.rem_euclid(86400);
@@ -2840,6 +2863,13 @@ impl NaiveDateTime {
         let (t, days_secs) = self.time.overflowing_add_signed(d);
         let date = NaiveDate::from_days((self.date.days as i64).checked_add(days_secs / 86400)?)?;
         Some(NaiveDateTime { date, time: t })
+    }
+
+    /// Moves the clock by `secs`, the difference of two UTC offsets. A leap second stays one.
+    pub(crate) fn checked_shift(&self, secs: i32) -> Option<NaiveDateTime> {
+        let mut shifted = NaiveDateTime::from_unix(self.unix_secs() + secs as i64, 0)?;
+        shifted.time.frac = self.time.frac;
+        Some(shifted)
     }
 
     /// Subtracts `d`, or returns `None` if the result is out of range.
